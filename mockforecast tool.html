@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Severe Weather Mock Forecasting Tool — Pro (Educational)</title>
+<style>
+  :root{
+    --bg:#0f1222; --panel:#171a2d; --muted:#9ba3b4; --text:#e8ecf1; --accent:#6ee7ff;
+    --good:#39d98a; --warn:#ffd166; --bad:#ff6b6b; --card:#13162a; --border:#2a2f47;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial;color:var(--text);
+    background:radial-gradient(1200px 800px at 10% 0%, #14183a 0%, #0f1222 45%) no-repeat fixed,var(--bg)}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+  .title{font-size:clamp(18px,2.4vw,28px);font-weight:800;letter-spacing:.2px}
+  .subtitle{color:var(--muted);font-size:14px}
+  .wrap{display:grid;gap:16px;grid-template-columns:380px 1fr}
+  @media (max-width: 1024px){.wrap{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,#171a2d 0%,#121527 100%);border:1px solid var(--border);border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .card h2{margin:0 0 10px;font-size:16px;letter-spacing:.3px;font-weight:700}
+  .row{display:grid;grid-template-columns:1fr 120px;gap:10px;align-items:center;margin-bottom:10px}
+  .row label{font-size:13px;color:#cfd6e5}
+  .row .val{text-align:right;color:var(--accent);font-weight:700}
+  input[type="range"]{width:100%}
+  select, input[type="number"]{
+    width:100%;background:#0f1327;color:var(--text);border:1px solid var(--border);border-radius:10px;padding:8px 10px;outline:none}
+  .hint{color:var(--muted);font-size:12px;margin-top:2px}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}
+  button{background:#0f1327;color:var(--text);border:1px solid var(--border);border-radius:12px;padding:8px 12px;cursor:pointer;transition:.2s}
+  button:hover{transform:translateY(-1px);border-color:#3b4370}
+  button.primary{background:linear-gradient(90deg,#2c6fff,#14c6ff);border:0}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .metric{background:var(--card);border:1px dashed var(--border);border-radius:14px;padding:10px;display:grid;gap:6px}
+  .metric .big{font-size:22px;font-weight:800}
+  .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid var(--border);background:#0d1122;color:#cfe7ff}
+  .bars{display:grid;gap:10px}
+  .bar{display:grid;grid-template-columns:120px 1fr 60px;gap:10px;align-items:center}
+  .bar .label{color:#d7def4;font-size:13px}
+  .bar .track{height:10px;background:#0e1330;border-radius:999px;overflow:hidden;border:1px solid var(--border)}
+  .bar .fill{height:100%;width:0%}
+  .bar .pct{text-align:right;color:#cfe7ff;font-weight:700;font-size:12px}
+  .fill.tor{background:linear-gradient(90deg,#3cf 0%,#0ff 60%,#ff66b3 100%)}
+  .fill.hail{background:linear-gradient(90deg,#a2ff86 0%,#ffe36e 60%,#ff6b6b 100%)}
+  .fill.wind{background:linear-gradient(90deg,#9aa7ff 0%,#6de3ff 50%,#59ffa4 100%)}
+  .riskBox{display:grid;gap:10px;grid-template-columns:repeat(6,1fr);background:#0f1327;border:1px solid var(--border);border-radius:16px;padding:10px}
+  .risk{text-align:center;padding:8px 6px;border-radius:10px;font-weight:800;font-size:12px;border:1px solid var(--border);background:#101531;opacity:.6;transform:scale(.98);transition:.2s}
+  .risk.active{opacity:1;transform:scale(1);border-color:#4b56a3}
+  .risk.none{color:#b8c1d4}.risk.mrgl{color:#a2ff86}.risk.slight{color:#ffe36e}.risk.enh{color:#ffb35a}.risk.md{color:#ff6b6b}.risk.high{color:#ffd3d3}
+  details{background:#0f1327;border:1px solid var(--border);border-radius:12px;padding:10px 12px}
+  details summary{cursor:pointer;color:#d9e3ff;font-weight:700}
+  .explain{color:#cbd5f0;font-size:13px;line-height:1.6}
+  canvas{width:100%;height:180px;background:#0e1330;border:1px solid var(--border);border-radius:10px}
+  .footer{color:#8fa0c7;font-size:11px;margin-top:10px}
+  /* Dials */
+  .dials{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .dial{display:grid;place-items:center;background:#0f1327;border:1px solid var(--border);border-radius:14px;padding:10px}
+  .gauge{width:110px;height:110px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#2a2f47 0deg,#2a2f47 360deg);position:relative}
+  .gauge::after{content:"";position:absolute;width:84px;height:84px;border-radius:50%;background:#0f1222;border:1px solid #243056}
+  .dial .val{position:absolute;font-weight:800;font-size:18px}
+  .dial .lbl{margin-top:8px;font-size:12px;color:#cfe7ff}
+  .miniGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  /* Print */
+  @media print{
+    body{background:white;padding:0}
+    .wrap{grid-template-columns:1fr}
+    .card{box-shadow:none;border:1px solid #ccc}
+    header .controls, #randomize {display:none !important}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="title">Severe Weather Mock Forecasting Tool — Pro</div>
+    <div class="subtitle">Now with SCP/STP dials, CIN/DCAPE, WBZ hail sizing, and effective-layer toggle</div>
+  </div>
+  <div class="controls">
+    <select id="preset">
+      <option value="">Presets…</option>
+      <option value="classic">Classic Tornadic Plains</option>
+      <option value="cool">Cool-Season Low / QLCS</option>
+      <option value="pulse">Hot & Humid Pulse Storms</option>
+      <option value="derecho">Derecho / Intense Wind</option>
+      <option value="highplains">High Plains HP Supercell</option>
+      <option value="elevated">Elevated Hail Night</option>
+    </select>
+    <button id="applyPreset">Apply</button>
+    <button id="randomize">Randomize</button>
+    <button id="reset">Reset</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- LEFT: INPUTS -->
+  <section class="card">
+    <h2>Environment Inputs</h2>
+
+    <div class="row"><label>Parcel Type</label>
+      <select id="parcelType"><option value="SB" selected>SB (Surface-Based)</option><option value="ML">ML (Mixed-Layer)</option></select>
+    </div>
+
+    <div class="row" title="Surface temperature in °F">
+      <label>Surface Temp (°F)</label><div class="val"><span id="tVal">82</span></div>
+    </div>
+    <input type="range" id="temp" min="40" max="105" value="82" step="1"/>
+
+    <div class="row" title="Surface dewpoint in °F">
+      <label>Dewpoint (°F)</label><div class="val"><span id="tdVal">72</span></div>
+    </div>
+    <input type="range" id="td" min="30" max="80" value="72" step="1"/>
+
+    <div class="row" title="Parcel CAPE in J/kg. Switch with Parcel Type.">
+      <label><span id="capeLbl">SB CAPE (J/kg)</span></label><div class="val"><span id="capeVal">2500</span></div>
+    </div>
+    <input type="range" id="cape" min="0" max="6000" value="2500" step="50"/>
+
+    <div class="row" title="MLCAPE (J/kg). Used if Parcel Type = ML.">
+      <label>ML CAPE (J/kg)</label><div class="val"><span id="mlcapeVal">1800</span></div>
+    </div>
+    <input type="range" id="mlcape" min="0" max="6000" value="1800" step="50"/>
+
+    <div class="row" title="Convective Inhibition (J/kg). Higher CIN suppresses storms, but can be favorable if just enough to cap junk.">
+      <label>CIN (J/kg)</label><div class="val"><span id="cinVal">50</span></div>
+    </div>
+    <input type="range" id="cin" min="0" max="300" value="50" step="5"/>
+
+    <div class="row" title="Downdraft CAPE proxy (J/kg). Boosts wind risk for inverted-V profiles.">
+      <label>DCAPE (J/kg)</label><div class="val"><span id="dcapeVal">800</span></div>
+    </div>
+    <input type="range" id="dcape" min="0" max="2000" value="800" step="25"/>
+
+    <div class="row" title="Wet-Bulb Zero height (km). Lower WBZ → larger hail potential, all else equal.">
+      <label>WBZ Height (km)</label><div class="val"><span id="wbzVal">3.0</span></div>
+    </div>
+    <input type="range" id="wbz" min="1.0" max="4.5" value="3.0" step="0.1"/>
+
+    <div class="row" title="Mid-level lapse rate (~700–500 mb), °C/km">
+      <label>Lapse Rate (°C/km)</label><div class="val"><span id="lrVal">7.5</span></div>
+    </div>
+    <input type="range" id="lapse" min="5" max="9" value="7.5" step="0.1"/>
+
+    <div class="row" title="0–1 km Storm-Relative Helicity (m²/s²)">
+      <label>0–1 km SRH (m²/s²)</label><div class="val"><span id="srhVal">180</span></div>
+    </div>
+    <input type="range" id="srh" min="0" max="600" value="180" step="10"/>
+
+    <div class="row" title="Apply teaching-style effective-layer scaling to SRH & shear.">
+      <label>Use Effective-Layer Values</label>
+      <select id="effLayer"><option value="off" selected>Off</option><option value="on">On (SRH×1.15, Shear×1.10)</option></select>
+    </div>
+
+    <div class="row" title="Compute 0–6 km bulk shear from surface & 500 mb winds (knots).">
+      <label>Wind (Surface / 500 mb)</label><div class="val"><span id="wSummary">180°@15 kt → 240°@55 kt</span></div>
+    </div>
+
+    <div class="grid-2">
+      <div><label class="hint">Surface Dir (°)</label><input type="number" id="sfcDir" min="0" max="360" value="180" /></div>
+      <div><label class="hint">Surface Spd (kt)</label><input type="number" id="sfcSpd" min="0" max="80" value="15" /></div>
+      <div><label class="hint">500 mb Dir (°)</label><input type="number" id="midDir" min="0" max="360" value="240" /></div>
+      <div><label class="hint">500 mb Spd (kt)</label><input type="number" id="midSpd" min="0" max="150" value="55" /></div>
+    </div>
+
+    <div class="row" title="Forcing: fronts, dryline, shortwave, boundaries (subjective).">
+      <label>Forcing</label>
+      <select id="forcing">
+        <option value="0">Weak</option>
+        <option value="1" selected>Moderate</option>
+        <option value="2">Strong</option>
+      </select>
+    </div>
+
+    <div class="row" title="Storm mode affects hazard distribution.">
+      <label>Storm Mode</label>
+      <select id="mode">
+        <option value="discrete" selected>Discrete Supercell</option>
+        <option value="mixed">Mixed / Cluster</option>
+        <option value="qlcs">QLCS / Line</option>
+        <option value="pulse">Pulse / Multi-cell</option>
+        <option value="hp">HP Supercell</option>
+        <option value="elevated">Elevated</option>
+      </select>
+    </div>
+
+    <div class="controls">
+      <button class="primary" id="recalc">Recalculate</button>
+      <button id="explainBtn">Explain My Scores</button>
+    </div>
+    <div class="footer">Educational simplifications are used; not for real-world warning decisions.</div>
+  </section>
+
+  <!-- RIGHT: OUTPUTS -->
+  <section class="card">
+    <h2>Diagnostics & Risk</h2>
+
+    <div class="grid-2">
+      <div class="metric">
+        <div class="badge">Thermodynamics</div>
+        <div class="big"><span id="lclFt">—</span> ft LCL</div>
+        <div class="hint">Approx LCL (AGL) from T/Td.</div>
+      </div>
+      <div class="metric">
+        <div class="badge">Kinematics</div>
+        <div class="big"><span id="shearVal">—</span> kt Shear (0–6 km)</div>
+        <div class="hint">Vector difference via sfc & 500 mb winds (effective scaling optional).</div>
+      </div>
+    </div>
+
+    <!-- New Dials -->
+    <div class="dials" style="margin-top:12px">
+      <div class="dial">
+        <div class="badge">SCP</div>
+        <div class="gauge" id="scpGauge"><div class="val" id="scpVal">0.0</div></div>
+        <div class="lbl">Supercell Composite (0–3+)</div>
+      </div>
+      <div class="dial">
+        <div class="badge">STP</div>
+        <div class="gauge" id="stpGauge"><div class="val" id="stpVal">0.0</div></div>
+        <div class="lbl">Sig Tor Parameter (0–5)</div>
+      </div>
+      <div class="dial">
+        <div class="badge">Hail Param</div>
+        <div class="gauge" id="hailPGauge"><div class="val" id="hailPVal">0.0</div></div>
+        <div class="lbl"><span id="hailSizeLbl">Hail: —</span></div>
+      </div>
+    </div>
+
+    <div class="bars" style="margin-top:12px">
+      <div class="bar"><div class="label">Tornado</div><div class="track"><div class="fill tor" id="torFill"></div></div><div class="pct" id="torPct">0%</div></div>
+      <div class="bar"><div class="label">Hail</div><div class="track"><div class="fill hail" id="hailFill"></div></div><div class="pct" id="hailPct">0%</div></div>
+      <div class="bar"><div class="label">Wind</div><div class="track"><div class="fill wind" id="windFill"></div></div><div class="pct" id="windPct">0%</div></div>
+    </div>
+
+    <div style="margin-top:12px">
+      <div class="badge">Overall Categorical Risk</div>
+      <div class="riskBox" id="riskBox">
+        <div class="risk none">NONE</div>
+        <div class="risk mrgl">MARGINAL</div>
+        <div class="risk slight">SLIGHT</div>
+        <div class="risk enh">ENHANCED</div>
+        <div class="risk md">MODERATE</div>
+        <div class="risk high">HIGH</div>
+      </div>
+    </div>
+
+    <details style="margin-top:12px" id="expander">
+      <summary>Why did I get these scores?</summary>
+      <div class="explain" id="explain">Adjust environment then click “Explain My Scores.”</div>
+    </details>
+
+    <div class="grid-2" style="margin-top:12px">
+      <div class="metric">
+        <div class="badge">Mini Hodograph</div>
+        <canvas id="hodo" width="300" height="180"></canvas>
+        <div class="hint">Vectors for sfc & 500 mb; scaled.</div>
+      </div>
+      <div class="metric">
+        <div class="badge">Scenario Notes</div>
+        <textarea id="notes" rows="8" style="width:100%;background:#0f1327;color:var(--text);border:1px solid var(--border);border-radius:10px;padding:8px" placeholder="Instructor notes, storm mode rationale, watch/warning discussion, etc."></textarea>
+      </div>
+    </div>
+
+    <div class="footer">For teaching only. Consult NWS/SPC for operations.</div>
+  </section>
+</div>
+
+<script>
+/* -------------------------- Utilities -------------------------- */
+const el = id => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const f2c = f => (f-32)*5/9;
+
+/* LCL quick rule: meters ≈ 125*(T−Td in °C) → feet */
+function calcLCLft(Tf, Tdf){
+  const lcl_m = 125 * Math.max(0, (f2c(Tf) - f2c(Tdf)));
+  return Math.round(lcl_m * 3.28084);
+}
+
+/* Met wind FROM dir/spd (kt) to u/v toward vector */
+function dirSpdToUV(dirDeg, spdKt){
+  const toRad = (dirDeg + 180) * Math.PI/180;
+  return {u: spdKt * Math.sin(toRad), v: spdKt * Math.cos(toRad)};
+}
+function bulkShearKt(sfcDir, sfcSpd, midDir, midSpd){
+  const s = dirSpdToUV(sfcDir, sfcSpd);
+  const m = dirSpdToUV(midDir, midSpd);
+  return Math.round(Math.hypot(m.u - s.u, m.v - s.v));
+}
+const norm = (v, min, max) => clamp((v - min)/(max - min), 0, 1);
+
+/* Dial helpers (conic-gradient) */
+function setDial(gaugeEl, value01, labelEl, labelText, hue=200){
+  const pct = clamp(value01, 0, 1);
+  const deg = Math.round(360*pct);
+  gaugeEl.style.background = `conic-gradient(hsl(${hue} 90% 60%) ${deg}deg, #2a2f47 ${deg}deg 360deg)`;
+  if(labelEl) labelEl.textContent = labelText;
+}
+
+/* -------------------------- Inputs -------------------------- */
+const inputs = {
+  parcelType: el('parcelType'),
+  temp: el('temp'), td: el('td'),
+  cape: el('cape'), mlcape: el('mlcape'), cin: el('cin'),
+  dcape: el('dcape'),
+  lapse: el('lapse'), srh: el('srh'),
+  wbz: el('wbz'),
+  sfcDir: el('sfcDir'), sfcSpd: el('sfcSpd'),
+  midDir: el('midDir'), midSpd: el('midSpd'),
+  forcing: el('forcing'), mode: el('mode'),
+  effLayer: el('effLayer')
+};
+const vals = {
+  tVal: el('tVal'), tdVal: el('tdVal'), capeVal: el('capeVal'), mlcapeVal: el('mlcapeVal'),
+  cinVal: el('cinVal'), dcapeVal: el('dcapeVal'), lrVal: el('lrVal'), wbzVal: el('wbzVal'), srhVal: el('srhVal'),
+  wSummary: el('wSummary'), capeLbl: el('capeLbl')
+};
+
+/* -------------------------- Outputs -------------------------- */
+const out = {
+  lclFt: el('lclFt'), shearVal: el('shearVal'),
+  torFill: el('torFill'), hailFill: el('hailFill'), windFill: el('windFill'),
+  torPct: el('torPct'), hailPct: el('hailPct'), windPct: el('windPct'),
+  riskBox: el('riskBox'), explain: el('explain'), expander: el('expander'),
+  scpGauge: el('scpGauge'), scpVal: el('scpVal'),
+  stpGauge: el('stpGauge'), stpVal: el('stpVal'),
+  hailPGauge: el('hailPGauge'), hailPVal: el('hailPVal'), hailSizeLbl: el('hailSizeLbl'),
+  hodo: el('hodo')
+};
+
+/* ------------------ Simplified Indices (teaching) ------------------
+   - simpleSCP: 0–3 scale (rough)
+   - simpleSTP: 0–5 scale (rough), includes CIN & LCL
+   These are unit-safe and intentionally simplified for classroom use.
+---------------------------------------------------------------------*/
+function clamp01(x){ return Math.max(0, Math.min(1, x)); }
+
+function simpleSCP(cape, shear06kt, srh01){
+  // Normalize pieces
+  const c = clamp01((cape - 500)/2500);     // 500→3000 J/kg
+  const s = clamp01((shear06kt - 20)/40);   // 20→60 kt
+  const r = clamp01((srh01 - 50)/200);      // 50→250 m^2/s^2
+  return +(3 * c * s * r).toFixed(2);       // 0–3+
+}
+
+function simpleSTP(cape, lclft, srh01, cinJkg){
+  const c = clamp01((cape - 1000)/2500);       // 1000→3500 J/kg
+  const l = clamp01((2500 - lclft)/2000);      // lower LCL better
+  const r = clamp01((srh01 - 100)/200);        // 100→300
+  const ncin = clamp01((150 - Math.max(0, cinJkg))/150); // more CIN reduces
+  return +(5 * c * l * r * ncin).toFixed(2);   // 0–5
+}
+
+/* Hail parameter (unit-safe teaching proxy):
+   HailP = CAPE (J/kg) × LR (°C/km) × (1/WBZ_km). Scale → 0..~something
+   We’ll scale to a dial 0–1 using a soft normalizer.
+*/
+function hailParam(cape, lapse, wbz_km){
+  if (wbz_km <= 0.1) wbz_km = 0.1;
+  const raw = cape * lapse * (1/ wbz_km);   // bigger → larger hail favor
+  // Normalize using a pragmatic max ~ (3000 * 8 * 1/2) ≈ 12000
+  const scaled = raw / 12000;               // ~0..>1
+  return {raw, scaled: clamp01(scaled)};
+}
+
+function hailSizeFromParam(scaled){
+  // Buckets tied to typical signal strength
+  if (scaled < 0.5) return 'Pea–Penny';
+  if (scaled < 0.8) return 'Nickel–Quarter';
+  if (scaled < 1.1) return 'Golf Ball (~1.75")';
+  if (scaled < 1.5) return '2.0–2.5"';
+  return '≥ 2.75" (Significant)';
+}
+
+/* ---------------------- Hazard Scoring Core ----------------------- */
+function computeScores(){
+  const T = +inputs.temp.value;
+  const Td = +inputs.td.value;
+  const CAPE_SB = +inputs.cape.value;
+  const CAPE_ML = +inputs.mlcape.value;
+  const parcel = inputs.parcelType.value;
+  const CAPE = parcel === 'ML' ? CAPE_ML : CAPE_SB;
+
+  const CIN = +inputs.cin.value;     // J/kg
+  const DCAPE = +inputs.dcape.value; // J/kg
+  const LR = +inputs.lapse.value;    // °C/km
+  let SRH = +inputs.srh.value;       // m^2/s^2
+  let shear = bulkShearKt(+inputs.sfcDir.value, +inputs.sfcSpd.value, +inputs.midDir.value, +inputs.midSpd.value);
+
+  // Effective layer scaling (teaching)
+  if (inputs.effLayer.value === 'on'){
+    SRH = Math.round(SRH * 1.15);
+    shear = Math.round(shear * 1.10);
+  }
+
+  const LCL = calcLCLft(T, Td);
+  const forcing = +inputs.forcing.value; // 0..2
+  const mode = inputs.mode.value;
+  const WBZ_km = +inputs.wbz.value;
+
+  // Normalize ingredients
+  const nCape  = norm(CAPE, 200, 4000);
+  const nShear = norm(shear, 15, 65);
+  const nSRH   = norm(SRH, 50, 300);
+  const nLCL   = 1 - norm(LCL, 1500, 6000);
+  const nLR    = norm(LR, 5.5, 8.5);
+  const nTd    = norm(Td, 50, 75);
+  const nForce = [0, 0.5, 1][forcing];
+  const nCIN   = 1 - norm(CIN, 25, 200);   // larger CIN lowers scores
+  const nDCAPE = norm(DCAPE, 400, 1400);   // larger DCAPE favors wind
+
+  // Base hazards
+  let tor = 0.0, hail = 0.0, wind = 0.0;
+
+  // Tornado (add CIN/LCL effects)
+  tor += 0.22*nCape + 0.28*nSRH + 0.20*nShear + 0.20*nLCL + 0.05*nForce + 0.05*nTd;
+  tor *= (0.65 + 0.35*nCIN); // high CIN reduces tor (unless weakly capped)
+
+  // Hail (WBZ & LR influence + CIN minor)
+  const hailP = hailParam(CAPE, LR, WBZ_km).scaled;
+  hail += 0.32*nCape + 0.26*nLR + 0.22*nShear + 0.08*nTd + 0.02*nForce + 0.10*hailP;
+  hail *= (0.8 + 0.2*nCIN); // modest CIN can help hail by limiting junk
+
+  // Wind (DCAPE + forcing + shear)
+  wind += 0.30*nShear + 0.22*nForce + 0.18*nCape + 0.18*nLR + 0.12*nDCAPE;
+
+  // Storm mode modifiers
+  const modeMods = {
+    'discrete': {tor:+0.10, hail:+0.05, wind:+0.00},
+    'mixed'   : {tor:-0.02, hail:+0.03, wind:+0.03},
+    'qlcs'    : {tor:-0.10, hail:-0.02, wind:+0.12},
+    'pulse'   : {tor:-0.12, hail:+0.06, wind:+0.00},
+    'hp'      : {tor:+0.06, hail:+0.08, wind:+0.02},
+    'elevated': {tor:-0.25, hail:+0.10, wind:-0.05}
+  };
+  const mm = modeMods[mode] || {tor:0,hail:0,wind:0};
+  tor = clamp(tor + mm.tor, 0, 1);
+  hail = clamp(hail + mm.hail, 0, 1);
+  wind = clamp(wind + mm.wind, 0, 1);
+
+  // Convert to % with mild nonlinearity
+  const curve = x => Math.pow(x, 0.9) * 100;
+  let torPct = Math.round(curve(tor));
+  let hailPct = Math.round(curve(hail));
+  let windPct = Math.round(curve(wind));
+
+  // Compute SCP/STP + Hail parameter (raw + display)
+  const scp = simpleSCP(CAPE, shear, SRH); // 0–3(+)
+  const stp = simpleSTP(CAPE, LCL, SRH, CIN); // 0–5
+  const hailPfull = hailParam(CAPE, LR, WBZ_km);
+  const hailSize = hailSizeFromParam(hailPfull.scaled);
+
+  // Nudge categorical risk using STP/SCP
+  // Map STP (0–5) → 0..0.08, SCP (0–3) → 0..0.05
+  const stpNudge = clamp(stp/5, 0, 1) * 0.08;
+  const scpNudge = clamp(scp/3, 0, 1) * 0.05;
+
+  // Overall categorical base
+  const maxHaz = Math.max(torPct, hailPct, windPct)/100;
+  const breadth = ((tor>0.35) + (hail>0.35) + (wind>0.35))/3;
+  let composite = 0.62*maxHaz + 0.33*breadth + 0.05*nForce;
+
+  // Apply nudges
+  composite = clamp(composite + stpNudge + scpNudge, 0, 1);
+
+  return {
+    torPct, hailPct, windPct, LCL, shear, SRH, CAPE, CIN, DCAPE, LR, WBZ_km,
+    scp, stp, hailP: hailPfull, hailSize, composite,
+    ingredients: {parcel, T, Td, forcing: +inputs.forcing.value, mode, eff: inputs.effLayer.value}
+  };
+}
+
+/* --------------------------- UI logic --------------------------- */
+function syncLabels(){
+  vals.tVal.textContent = inputs.temp.value;
+  vals.tdVal.textContent = inputs.td.value;
+  vals.capeVal.textContent = inputs.cape.value;
+  vals.mlcapeVal.textContent = inputs.mlcape.value;
+  vals.cinVal.textContent = inputs.cin.value;
+  vals.dcapeVal.textContent = inputs.dcape.value;
+  vals.lrVal.textContent = Number(inputs.lapse.value).toFixed(1);
+  vals.srhVal.textContent = inputs.srh.value;
+  vals.wbzVal.textContent = Number(inputs.wbz.value).toFixed(1);
+  vals.wSummary.textContent = `${inputs.sfcDir.value}°@${inputs.sfcSpd.value} kt → ${inputs.midDir.value}°@${inputs.midSpd.value} kt`;
+  vals.capeLbl.textContent = inputs.parcelType.value === 'ML' ? 'SB CAPE (J/kg) [ref]' : 'SB CAPE (J/kg)';
+}
+
+/* Bars & risk */
+function setBars(t, h, w){
+  out.torFill.style.width = t + "%"; out.hailFill.style.width = h + "%"; out.windFill.style.width = w + "%";
+  out.torPct.textContent = t + "%"; out.hailPct.textContent = h + "%"; out.windPct.textContent = w + "%";
+}
+function setRisk(composite){
+  const box = out.riskBox;
+  const thresholds = [0.00, 0.15, 0.32, 0.52, 0.72, 0.88]; // NONE, MRGL, SLGT, ENH, MDT, HIGH
+  const idx = thresholds.filter(t=> composite >= t).length - 1;
+  [...box.children].forEach((c,i)=> c.classList.toggle('active', i===idx));
+}
+
+/* Dials */
+function updateDials(scp, stp, hailScaled, hailSize){
+  const scp01 = clamp(scp/3, 0, 1);
+  const stp01 = clamp(stp/5, 0, 1);
+  const hail01 = clamp(hailScaled, 0, 1);
+  setDial(out.scpGauge, scp01, out.scpVal, scp.toFixed(1), 200);
+  setDial(out.stpGauge, stp01, out.stpVal, stp.toFixed(1), 330);
+  setDial(out.hailPGauge, hail01, out.hailPVal, (hail01*1.5).toFixed(1), 95);
+  out.hailSizeLbl.textContent = `Hail: ${hailSize}`;
+}
+
+/* Explain text */
+function explainText(res){
+  const {parcel, T, Td, forcing, mode, eff} = res.ingredients;
+  const forcingWord = ["weak","moderate","strong"][forcing];
+  const modeWord = {discrete:"discrete supercells",mixed:"mixed clusters",qlcs:"a line (QLCS)",pulse:"pulse storms",hp:"HP supercells",elevated:"elevated storms"}[mode] || mode;
+
+  const lines = [
+    `Parcel: <b>${parcel}</b> (${parcel==='ML'?'MLCAPE':'SBCAPE'} = ${res.CAPE.toLocaleString()} J/kg, CIN = ${res.CIN} J/kg)`,
+    `Thermo: T=${T}°F, Td=${Td}°F → LCL ≈ ${res.LCL.toLocaleString()} ft AGL`,
+    `Kinematics: 0–6 km shear ≈ ${res.shear} kt; 0–1 km SRH ≈ ${res.SRH} m²/s² ${eff==='on'?'(effective-layer scaled)':''}`,
+    `Lapse Rate: ${res.LR.toFixed(1)} °C/km; WBZ ≈ ${res.WBZ_km.toFixed(1)} km`,
+    `DCAPE ≈ ${res.DCAPE} J/kg (wind boosting on inverted-V)`,
+    `Composites: SCP ≈ <b>${res.scp.toFixed(1)}</b> • STP ≈ <b>${res.stp.toFixed(1)}</b> • HailParam ≈ ${(res.hailP.scaled).toFixed(2)} (${res.hailSize})`,
+    `Forcing: ${forcingWord}; Mode likely: ${modeWord}.`
+  ];
+
+  const takeaways = [];
+  if (res.stp >= 1.0) takeaways.push("STP ≥ 1 suggests a non-trivial tornado environment, especially with discrete mode and low LCLs.");
+  if (res.scp >= 1.0) takeaways.push("SCP ≥ 1 favors supercells given sufficient forcing/initiation.");
+  if (res.hailP.scaled >= 0.8) takeaways.push(`Low WBZ + steep lapse rates support large hail (${res.hailSize}).`);
+  if (res.DCAPE >= 900) takeaways.push("Elevated DCAPE increases damaging wind potential, particularly with linear modes.");
+  if (res.CIN >= 125) takeaways.push("Strong CIN may suppress storms unless mesoscale forcing/boundaries erode the cap.");
+
+  return `
+    <p><strong>Summary</strong></p>
+    <ul>${lines.map(s=>`<li>${s}</li>`).join('')}</ul>
+    <p><strong>Takeaways</strong></p>
+    <ul>${(takeaways.length?takeaways:["Signals are mixed; mesoscale evolution and storm initiation are key."]).map(t=>`<li>${t}</li>`).join('')}</ul>
+    <p class="hint">Classroom note: Indices are simplified; in operations use full effective-layer diagnostics, soundings, hodographs, DCAPE, CIN evolution, and SPC/NWS guidance.</p>
+  `;
+}
+
+/* Hodograph */
+const hctx = out.hodo.getContext('2d');
+function drawHodo(){
+  const c = out.hodo, w=c.width, h=c.height;
+  hctx.clearRect(0,0,w,h);
+  hctx.strokeStyle = "#243056"; hctx.lineWidth = 1;
+  for(let i=0;i<=6;i++){
+    const x=(i/6)*w,y=(i/6)*h;
+    hctx.beginPath(); hctx.moveTo(x,0); hctx.lineTo(x,h); hctx.stroke();
+    hctx.beginPath(); hctx.moveTo(0,y); hctx.lineTo(w,y); hctx.stroke();
+  }
+  const s = dirSpdToUV(+inputs.sfcDir.value, +inputs.sfcSpd.value);
+  const m = dirSpdToUV(+inputs.midDir.value, +inputs.midSpd.value);
+  const cx=w*0.15, cy=h*0.85, scale=kt=> kt*(w*0.006);
+  function plot(vec,label,color){
+    const x=cx+scale(vec.u), y=cy-scale(vec.v);
+    hctx.strokeStyle=color; hctx.fillStyle=color; hctx.lineWidth=2;
+    hctx.beginPath(); hctx.moveTo(cx,cy); hctx.lineTo(x,y); hctx.stroke();
+    const ang=Math.atan2(y-cy,x-cx), ah=8;
+    hctx.beginPath(); hctx.moveTo(x,y);
+    hctx.lineTo(x - ah*Math.cos(ang-0.3), y - ah*Math.sin(ang-0.3));
+    hctx.lineTo(x - ah*Math.cos(ang+0.3), y - ah*Math.sin(ang+0.3));
+    hctx.closePath(); hctx.fill();
+    hctx.font="12px system-ui"; hctx.fillStyle="#cfe7ff"; hctx.fillText(label,x+6,y-6);
+  }
+  plot(s,"Sfc","#6ee7ff"); plot(m,"500mb","#ffd166");
+}
+
+/* Presets */
+const PRESETS = {
+  classic: { temp:82, td:72, cape:2500, mlcape:1800, cin:50, dcape:700, lapse:7.6, srh:220, sfcDir:170, sfcSpd:18, midDir:240, midSpd:55, forcing:1, mode:'discrete', wbz:3.0, eff:'off' },
+  cool:    { temp:68, td:64, cape:900,  mlcape:800, cin:30, dcape:500, lapse:6.8, srh:300, sfcDir:130, sfcSpd:25, midDir:220, midSpd:60, forcing:2, mode:'qlcs', wbz:2.2, eff:'on' },
+  pulse:   { temp:95, td:72, cape:2800, mlcape:2400,cin:25, dcape:600, lapse:6.5, srh:60,  sfcDir:180, sfcSpd:8,  midDir:230, midSpd:20, forcing:0, mode:'pulse', wbz:3.6, eff:'off' },
+  derecho: { temp:88, td:70, cape:2200, mlcape:1800,cin:40, dcape:1100,lapse:7.5, srh:150, sfcDir:200, sfcSpd:18, midDir:260, midSpd:70, forcing:2, mode:'qlcs', wbz:3.0, eff:'on' },
+  highplains:{temp:84, td:58, cape:2000, mlcape:1700,cin:75, dcape:900, lapse:8.2, srh:140, sfcDir:150, sfcSpd:20, midDir:250, midSpd:45, forcing:1, mode:'hp', wbz:2.4, eff:'off' },
+  elevated:{ temp:74, td:58, cape:1800, mlcape:1600,cin:120,dcape:500, lapse:7.8, srh:110, sfcDir:210, sfcSpd:15, midDir:260, midSpd:50, forcing:1, mode:'elevated', wbz:2.0, eff:'off' }
+};
+function applyPreset(key){
+  const p = PRESETS[key]; if(!p) return;
+  inputs.temp.value=p.temp; inputs.td.value=p.td; inputs.cape.value=p.cape; inputs.mlcape.value=p.mlcape;
+  inputs.cin.value=p.cin; inputs.dcape.value=p.dcape; inputs.lapse.value=p.lapse; inputs.srh.value=p.srh;
+  inputs.sfcDir.value=p.sfcDir; inputs.sfcSpd.value=p.sfcSpd; inputs.midDir.value=p.midDir; inputs.midSpd.value=p.midSpd;
+  inputs.forcing.value=p.forcing; inputs.mode.value=p.mode; inputs.wbz.value=p.wbz; inputs.effLayer.value=p.eff;
+  syncLabels(); updateAll();
+}
+function randomize(){
+  const r=(min,max,step=1)=>Math.round((Math.floor((Math.random()*(max-min))/step)*step+min)*(1/step))/(1/step);
+  inputs.temp.value=r(55,100,1); inputs.td.value=r(45,78,1);
+  inputs.cape.value=r(0,5000,50); inputs.mlcape.value=r(0,5000,50);
+  inputs.cin.value=r(0,250,5); inputs.dcape.value=r(200,1600,25);
+  inputs.lapse.value=r(5.8,8.8,0.1); inputs.srh.value=r(0,450,10);
+  inputs.sfcDir.value=r(90,210,10); inputs.sfcSpd.value=r(5,30,1);
+  inputs.midDir.value=r(210,290,10); inputs.midSpd.value=r(25,80,1);
+  inputs.forcing.value=r(0,2,1); inputs.mode.value=['discrete','mixed','qlcs','pulse','hp','elevated'][r(0,5,1)];
+  inputs.wbz.value=r(1.2,4.2,0.1); inputs.effLayer.value=Math.random()<0.5?'off':'on';
+  inputs.parcelType.value=Math.random()<0.5?'SB':'ML';
+  syncLabels(); updateAll();
+}
+
+/* Update cycle */
+function updateAll(){
+  const res = computeScores();
+  out.lclFt.textContent = res.LCL.toLocaleString();
+  out.shearVal.textContent = res.shear;
+  setBars(res.torPct, res.hailPct, res.windPct);
+  updateDials(res.scp, res.stp, res.hailP.scaled, res.hailSize);
+  setRisk(res.composite);
+  drawHodo();
+  return res;
+}
+
+/* Wire events */
+Object.values(inputs).forEach(inp=> inp.addEventListener('input', ()=>{ syncLabels(); updateAll(); }));
+el('recalc').addEventListener('click', ()=> updateAll());
+el('explainBtn').addEventListener('click', ()=>{
+  const res = updateAll(); out.explain.innerHTML = explainText(res); out.expander.open = true;
+});
+el('applyPreset').addEventListener('click', ()=> { const key = el('preset').value; if(key) applyPreset(key); });
+el('randomize').addEventListener('click', randomize);
+el('reset').addEventListener('click', ()=>{ applyPreset('classic'); el('preset').value=''; });
+
+/* Init */
+syncLabels(); const initRes = updateAll(); out.explain.innerHTML = explainText(initRes);
+</script>
+</body>
+</html>
